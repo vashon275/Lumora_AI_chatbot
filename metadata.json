@@ -1,0 +1,6 @@
+{
+  "name": "Lumora AI",
+  "description": "Lumora AI – your intelligent Chatbot combining NLP text matching, a predefined knowledge base, and optional Google Gemini API responses.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

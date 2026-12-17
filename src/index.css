@@ -1,0 +1,230 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color-scheme: light;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+}
+
+/* Luminous alabaster & cool ice-silver studio backdrop */
+.lumora-studio-canvas {
+  background-color: #eef3f9;
+  background-image:
+    radial-gradient(ellipse 75% 55% at 72% 28%, rgba(191, 219, 254, 0.55), transparent 70%),
+    radial-gradient(ellipse 55% 48% at 22% 14%, rgba(224, 231, 255, 0.65), transparent 68%),
+    radial-gradient(ellipse 65% 45% at 50% 96%, rgba(255, 255, 255, 0.92), transparent 68%);
+}
+
+/* Slow drifting iridescent studio aura fields */
+@keyframes studioAuraOne {
+  0%, 100% {
+    transform: translate3d(-3%, -2%, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(4%, 3%, 0) scale(1.07);
+    opacity: 0.78;
+  }
+}
+
+@keyframes studioAuraTwo {
+  0%, 100% {
+    transform: translate3d(3%, 2%, 0) scale(1.03);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(-4%, -3%, 0) scale(0.97);
+    opacity: 0.68;
+  }
+}
+
+.lumora-aura-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(76px);
+  will-change: transform, opacity;
+}
+
+.lumora-aura-1 {
+  top: 6%;
+  right: 10%;
+  width: 44vw;
+  height: 44vh;
+  background: radial-gradient(circle, rgba(147, 197, 253, 0.45), rgba(165, 180, 252, 0.25) 55%, transparent 78%);
+  animation: studioAuraOne 18s ease-in-out infinite;
+}
+
+.lumora-aura-2 {
+  bottom: 4%;
+  left: 14%;
+  width: 40vw;
+  height: 38vh;
+  background: radial-gradient(circle, rgba(165, 243, 252, 0.38), rgba(199, 210, 254, 0.2) 55%, transparent 78%);
+  animation: studioAuraTwo 22s ease-in-out infinite;
+}
+
+/* Frosted crystal glass surfaces */
+.lumora-glass-bar {
+  background: rgba(255, 255, 255, 0.68);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 14px 36px -12px rgba(15, 23, 42, 0.1),
+    0 2px 8px -2px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.lumora-glass-card {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 14px 34px -14px rgba(15, 23, 42, 0.11),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+/* Custom subtle light scrollbar */
+.lumora-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.lumora-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.lumora-scroll::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.16);
+  border-radius: 9999px;
+}
+
+.lumora-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.28);
+}
+
+/* Cinematic opening choreography (compositor-only, zero layout blocking) */
+@keyframes cinematicReveal {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-cinematic-title {
+  opacity: 0;
+  animation: cinematicReveal 620ms cubic-bezier(0.16, 1, 0.3, 1) 40ms forwards;
+}
+
+.animate-cinematic-sub {
+  opacity: 0;
+  animation: cinematicReveal 620ms cubic-bezier(0.16, 1, 0.3, 1) 140ms forwards;
+}
+
+.animate-cinematic-metrics {
+  opacity: 0;
+  animation: cinematicReveal 620ms cubic-bezier(0.16, 1, 0.3, 1) 240ms forwards;
+}
+
+.animate-card-enter {
+  opacity: 0;
+  animation: cinematicReveal 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Message entrance animation */
+@keyframes messageRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-message-rise {
+  animation: messageRise 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Typing indicator wave */
+@keyframes typingWave {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.typing-dot-1 {
+  animation: typingWave 1.2s ease-in-out infinite 0ms;
+}
+
+.typing-dot-2 {
+  animation: typingWave 1.2s ease-in-out infinite 160ms;
+}
+
+.typing-dot-3 {
+  animation: typingWave 1.2s ease-in-out infinite 320ms;
+}
+
+/* Live voice dictation equalizer bars */
+@keyframes voiceBar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.voice-bar-1 {
+  animation: voiceBar 0.8s ease-in-out infinite 0ms;
+}
+.voice-bar-2 {
+  animation: voiceBar 0.8s ease-in-out infinite 150ms;
+}
+.voice-bar-3 {
+  animation: voiceBar 0.8s ease-in-out infinite 300ms;
+}
+.voice-bar-4 {
+  animation: voiceBar 0.8s ease-in-out infinite 450ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lumora-aura-blob,
+  .animate-cinematic-title,
+  .animate-cinematic-sub,
+  .animate-cinematic-metrics,
+  .animate-card-enter,
+  .animate-message-rise,
+  .typing-dot-1,
+  .typing-dot-2,
+  .typing-dot-3,
+  .voice-bar-1,
+  .voice-bar-2,
+  .voice-bar-3,
+  .voice-bar-4 {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
