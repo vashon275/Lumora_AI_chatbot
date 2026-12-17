@@ -18,8 +18,21 @@ interface ChatMessageBubbleProps {
   disabledActions?: boolean;
 }
 
-function stripMarkdownForSpeech(content: string): string {
+/**
+ * Sanitizes markdown/assistant output before rendering into React text nodes:
+ * strips unsafe control characters, bidi overrides, HTML tags, and scriptable URL schemes.
+ * Never uses dangerouslySetInnerHTML.
+ */
+function sanitizeMarkdownText(content: string): string {
   return content
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/[\u202A-\u202E\u2066-\u2069]/g, '')
+    .replace(/<\/?[^>]+(>|$)/g, '')
+    .replace(/\b(?:javascript|vbscript|data):/gi, '[blocked]:');
+}
+
+function stripMarkdownForSpeech(content: string): string {
+  return sanitizeMarkdownText(content)
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
     .replace(/^[-*]\s+/gm, '')
@@ -59,7 +72,8 @@ function renderInlineFormatting(text: string): ReactNode[] {
 }
 
 function FormattedMessageContent({ content }: { content: string }) {
-  const blocks = content.split(/\n\n+/);
+  const safeContent = sanitizeMarkdownText(content);
+  const blocks = safeContent.split(/\n\n+/);
 
   return (
     <div className="space-y-2.5 text-[15px] leading-relaxed text-slate-800">

@@ -118,6 +118,7 @@ export function ChatInput({
             ref={textareaRef}
             id="chat-message-input"
             rows={1}
+            maxLength={500}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={handleKeyDown}

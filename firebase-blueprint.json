@@ -2,21 +2,27 @@
   "entities": {
     "ChatLog": {
       "title": "ChatLog",
-      "description": "Anonymous session log of a chatbot question, answer, and response source.",
+      "description": "Authenticated session log of a chatbot question, answer, and response source.",
       "type": "object",
       "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the authenticated user or guest."
+        },
         "sessionId": {
           "type": "string",
-          "minLength": 4,
+          "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Anonymous browser session identifier."
+          "description": "Browser session identifier."
         },
         "question": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 2000,
-          "description": "User question text."
+          "maxLength": 300,
+          "description": "User question text (capped at 300 characters)."
         },
         "answer": {
           "type": "string",
@@ -35,16 +41,22 @@
           "description": "ISO-8601 timestamp when the interaction was logged."
         }
       },
-      "required": ["sessionId", "question", "answer", "source", "timestamp"]
+      "required": ["userId", "sessionId", "question", "answer", "source", "timestamp"]
     },
     "Feedback": {
       "title": "Feedback",
       "description": "Thumbs up or down feedback for a specific assistant message.",
       "type": "object",
       "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the authenticated user or guest."
+        },
         "messageId": {
           "type": "string",
-          "minLength": 4,
+          "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$",
           "description": "Unique identifier of the assistant message."
@@ -52,8 +64,8 @@
         "question": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 2000,
-          "description": "User question associated with the reply."
+          "maxLength": 300,
+          "description": "User question associated with the reply (capped at 300 characters)."
         },
         "answer": {
           "type": "string",
@@ -72,7 +84,7 @@
           "description": "ISO-8601 timestamp when the feedback was recorded."
         }
       },
-      "required": ["messageId", "question", "answer", "vote", "timestamp"]
+      "required": ["userId", "messageId", "question", "answer", "vote", "timestamp"]
     },
     "UnansweredQuestion": {
       "title": "UnansweredQuestion",
@@ -82,8 +94,8 @@
         "question": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 500,
-          "description": "Normalized or trimmed unanswered question text."
+          "maxLength": 300,
+          "description": "Trimmed unanswered question text (capped at 300 characters)."
         },
         "count": {
           "type": "integer",
@@ -101,11 +113,11 @@
   "firestore": {
     "/chat_logs/{logId}": {
       "schema": { "$ref": "#/entities/ChatLog" },
-      "description": "Anonymous conversation interaction logs."
+      "description": "Conversation interaction logs (create-only by owner, admin-only reads)."
     },
     "/feedback/{feedbackId}": {
       "schema": { "$ref": "#/entities/Feedback" },
-      "description": "Per-message thumbs up/down feedback entries."
+      "description": "Per-message thumbs up/down feedback entries (create-only by owner, admin-only reads)."
     },
     "/unanswered_questions/{questionId}": {
       "schema": { "$ref": "#/entities/UnansweredQuestion" },

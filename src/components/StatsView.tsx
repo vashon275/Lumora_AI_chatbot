@@ -4,6 +4,7 @@ import {
   HelpCircle,
   MessageSquare,
   RefreshCw,
+  ShieldAlert,
   ThumbsDown,
   ThumbsUp,
 } from 'lucide-react';
@@ -11,6 +12,11 @@ import { fetchAdminStats, type AdminStats } from '../lib/db';
 
 interface StatsViewProps {
   onBackToChat: () => void;
+  isAdmin: boolean;
+  adminChecked: boolean;
+  authLoading: boolean;
+  isGuest: boolean;
+  onSignIn: () => void;
 }
 
 function formatTimestamp(iso: string): string {
@@ -25,20 +31,85 @@ function formatTimestamp(iso: string): string {
   });
 }
 
-export function StatsView({ onBackToChat }: StatsViewProps) {
+export function StatsView({
+  onBackToChat,
+  isAdmin,
+  adminChecked,
+  authLoading,
+  isGuest,
+  onSignIn,
+}: StatsViewProps) {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadStats = useCallback(async () => {
+    if (!isAdmin) return;
     setLoading(true);
     const result = await fetchAdminStats();
     setStats(result);
     setLoading(false);
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
-    void loadStats();
-  }, [loadStats]);
+    if (adminChecked && isAdmin) {
+      void loadStats();
+    } else if (adminChecked && !isAdmin) {
+      setLoading(false);
+    }
+  }, [adminChecked, isAdmin, loadStats]);
+
+  if (authLoading || !adminChecked) {
+    return (
+      <section
+        aria-label="Checking stats permissions"
+        className="mx-auto w-full max-w-5xl px-4 py-12 sm:px-6"
+      >
+        <div className="lumora-glass-card rounded-2xl p-8 text-center text-sm text-slate-600">
+          Verifying administrator access...
+        </div>
+      </section>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <section
+        aria-label="Access denied"
+        className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6"
+      >
+        <div className="lumora-glass-card rounded-2xl p-8 text-center">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-700">
+            <ShieldAlert className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-normal tracking-tight text-slate-950">
+            Access denied
+          </h1>
+          <p className="mt-2 text-sm text-slate-600">
+            Usage analytics and logs are restricted to authorized administrator accounts.
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            {isGuest && (
+              <button
+                type="button"
+                onClick={onSignIn}
+                className="inline-flex min-h-[40px] items-center rounded-full bg-slate-950 px-5 py-2 text-xs font-medium tracking-[0.06em] text-white uppercase transition-colors hover:bg-blue-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+              >
+                Sign in with Google
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onBackToChat}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-slate-900/18 bg-white/75 px-5 py-2 text-xs font-medium tracking-[0.06em] text-slate-900 uppercase transition-all hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Back to Chat</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -92,7 +163,7 @@ export function StatsView({ onBackToChat }: StatsViewProps) {
           role="alert"
           className="mb-6 rounded-2xl border border-amber-600/25 bg-amber-50/90 px-4 py-3 text-sm text-amber-950 backdrop-blur-md"
         >
-          Could not load Firestore analytics right now ({stats.error}). Chat remains fully operational.
+          Could not load Firestore analytics right now. Chat remains fully operational.
         </div>
       )}
 

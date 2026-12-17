@@ -14,6 +14,18 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && (
+          request.auth.token.admin == true
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -23,20 +35,22 @@ service cloud.firestore {
     }
 
     function isValidChatLog(data) {
-      return data.keys().hasAll(['sessionId', 'question', 'answer', 'source', 'timestamp'])
-        && data.keys().hasOnly(['sessionId', 'question', 'answer', 'source', 'timestamp'])
+      return data.keys().hasAll(['userId', 'sessionId', 'question', 'answer', 'source', 'timestamp'])
+        && data.keys().hasOnly(['userId', 'sessionId', 'question', 'answer', 'source', 'timestamp'])
+        && data.userId is string && data.userId == request.auth.uid
         && isValidId(data.sessionId)
-        && data.question is string && data.question.size() >= 1 && data.question.size() <= 2000
+        && data.question is string && data.question.size() >= 1 && data.question.size() <= 300
         && data.answer is string && data.answer.size() >= 1 && data.answer.size() <= 8000
         && data.source in ['knowledge_base', 'gemini', 'fallback']
         && isValidIsoTimestamp(data.timestamp);
     }
 
     function isValidFeedback(data) {
-      return data.keys().hasAll(['messageId', 'question', 'answer', 'vote', 'timestamp'])
-        && data.keys().hasOnly(['messageId', 'question', 'answer', 'vote', 'timestamp'])
+      return data.keys().hasAll(['userId', 'messageId', 'question', 'answer', 'vote', 'timestamp'])
+        && data.keys().hasOnly(['userId', 'messageId', 'question', 'answer', 'vote', 'timestamp'])
+        && data.userId is string && data.userId == request.auth.uid
         && isValidId(data.messageId)
-        && data.question is string && data.question.size() >= 1 && data.question.size() <= 2000
+        && data.question is string && data.question.size() >= 1 && data.question.size() <= 300
         && data.answer is string && data.answer.size() >= 1 && data.answer.size() <= 8000
         && data.vote in ['up', 'down']
         && isValidIsoTimestamp(data.timestamp);
@@ -45,39 +59,49 @@ service cloud.firestore {
     function isValidUnansweredQuestion(data) {
       return data.keys().hasAll(['question', 'count', 'lastAsked'])
         && data.keys().hasOnly(['question', 'count', 'lastAsked'])
-        && data.question is string && data.question.size() >= 1 && data.question.size() <= 500
+        && data.question is string && data.question.size() >= 1 && data.question.size() <= 300
         && data.count is int && data.count >= 1 && data.count <= 1000000
         && isValidIsoTimestamp(data.lastAsked);
     }
 
     // Startup connection validation document
     match /test/connection {
-      allow get: if true;
+      allow get: if isSignedIn();
     }
 
-    // Anonymous chat logs (no PII)
+    // Admin UID registry (read-only for the matching authenticated user)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, write: if false;
+    }
+
+    // Authenticated anonymous/user chat logs (create-only by owner, admin-only reads)
     match /chat_logs/{logId} {
-      allow get, list: if true;
-      allow create: if isValidId(logId) && isValidChatLog(incoming());
+      allow get, list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(logId) && isValidChatLog(incoming());
       allow update, delete: if false;
     }
 
-    // Per-message feedback (one immutable vote per messageId)
+    // Per-message feedback (one immutable vote per messageId by owner, admin-only reads)
     match /feedback/{feedbackId} {
-      allow get, list: if true;
-      allow create: if isValidId(feedbackId)
+      allow get, list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(feedbackId)
         && isValidFeedback(incoming())
         && incoming().messageId == feedbackId;
       allow update, delete: if false;
     }
 
-    // Aggregated unanswered questions (immutable question text, monotonic count increment)
+    // Aggregated unanswered questions (immutable question text, monotonic count increment, admin-only list)
     match /unanswered_questions/{questionId} {
-      allow get, list: if true;
-      allow create: if isValidId(questionId)
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(questionId)
         && isValidUnansweredQuestion(incoming())
         && incoming().count == 1;
-      allow update: if isValidId(questionId)
+      allow update: if isSignedIn()
+        && isValidId(questionId)
         && isValidUnansweredQuestion(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly(['count', 'lastAsked'])
         && incoming().question == existing().question

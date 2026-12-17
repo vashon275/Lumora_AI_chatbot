@@ -1,4 +1,4 @@
-import { KNOWLEDGE_BASE, type KnowledgeEntry } from './knowledgeBase';
+import { KNOWLEDGE_BASE, type KnowledgeEntry } from './knowledgeBase.js';
 import type { KnowledgeCategory, NlpAnalysis } from '../types/chat';
 
 /**

@@ -7,11 +7,13 @@ import { Header } from './components/Header';
 import { StatsView } from './components/StatsView';
 import { TypingIndicator } from './components/TypingIndicator';
 import { WelcomeScreen } from './components/WelcomeScreen';
+import { useAuth } from './hooks/useAuth';
 import {
   logChatInteraction,
   recordUnansweredQuestion,
   submitFeedback,
 } from './lib/db';
+import { getClientIdToken } from './lib/firebase';
 import {
   buildUnmatchedAnalysis,
   getDidYouMeanSuggestions,
@@ -21,6 +23,8 @@ import {
 import type { ChatApiResponse, ChatMessage, FeedbackVote } from './types/chat';
 
 const SESSION_STORAGE_KEY = 'lumora_ai_chat_history_v1';
+const MAX_CHAT_MESSAGE_LENGTH = 500;
+const MAX_HISTORY_TURNS = 8;
 
 type AppView = 'chat' | 'stats';
 
@@ -50,6 +54,19 @@ function loadSessionHistory(): ChatMessage[] {
 }
 
 export default function App() {
+  const {
+    configured: authConfigured,
+    loading: authLoading,
+    isGuest,
+    displayName,
+    isAdmin,
+    adminChecked,
+    authError,
+    signInGoogle,
+    signOutUser,
+    clearAuthError,
+  } = useAuth();
+
   const [activeView, setActiveView] = useState<AppView>(() => getInitialView());
   const [messages, setMessages] = useState<ChatMessage[]>(() => loadSessionHistory());
   const [inputValue, setInputValue] = useState('');
@@ -134,8 +151,17 @@ export default function App() {
   };
 
   const handleSendMessage = async (overrideText?: string) => {
-    const text = (overrideText ?? inputValue).trim();
-    if (!text || isTyping) return;
+    const rawText = (overrideText ?? inputValue).trim();
+    if (!rawText || isTyping) return;
+
+    if (rawText.length > MAX_CHAT_MESSAGE_LENGTH) {
+      setErrorMessage(
+        `Messages are limited to ${MAX_CHAT_MESSAGE_LENGTH} characters.`
+      );
+      return;
+    }
+
+    const text = rawText;
 
     if (activeView !== 'chat') {
       navigateTo('chat');
@@ -148,10 +174,13 @@ export default function App() {
       timestamp: formatCurrentTime(),
     };
 
-    const historySnapshot = messages.map((m) => ({
-      role: m.role,
-      content: m.content,
-    }));
+    const historySnapshot = messages
+      .slice(-MAX_HISTORY_TURNS)
+      .map((m) => ({
+        role: m.role,
+        content: m.content.trim().slice(0, MAX_CHAT_MESSAGE_LENGTH),
+      }))
+      .filter((m) => m.content.length > 0);
 
     setMessages((prev) => [...prev, userMessage]);
     if (!overrideText) {
@@ -164,10 +193,18 @@ export default function App() {
     const fetchTimeout = setTimeout(() => fetchController.abort(), 12000);
 
     try {
+      const idToken = await getClientIdToken();
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (idToken) {
+        headers.Authorization = `Bearer ${idToken}`;
+      }
+
       const [response] = await Promise.all([
         fetch('/api/chat', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           signal: fetchController.signal,
           body: JSON.stringify({
             message: text,
@@ -177,6 +214,49 @@ export default function App() {
         new Promise((resolve) => setTimeout(resolve, 240)),
       ]);
       clearTimeout(fetchTimeout);
+
+      if (response.status === 401) {
+        const refreshedToken = await getClientIdToken(true);
+        if (refreshedToken) {
+          const retryRes = await fetch('/api/chat', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${refreshedToken}`,
+            },
+            body: JSON.stringify({
+              message: text,
+              history: historySnapshot,
+            }),
+          });
+          if (retryRes.ok) {
+            const retryData = (await retryRes.json()) as ChatApiResponse;
+            const assistantMessage: ChatMessage = {
+              id: `assistant-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              role: 'assistant',
+              content: retryData.reply,
+              timestamp: formatCurrentTime(),
+              source: retryData.source,
+              category: retryData.category,
+              nlpAnalysis: retryData.nlpAnalysis,
+              apiNotice: retryData.apiNotice,
+              suggestions: retryData.suggestions,
+              userQuestion: text,
+            };
+            setMessages((prev) => [...prev, assistantMessage]);
+            void logChatInteraction({
+              question: text,
+              answer: retryData.reply,
+              source: retryData.source,
+            });
+            if (retryData.source === 'gemini' || retryData.source === 'fallback') {
+              void recordUnansweredQuestion(text);
+            }
+            return;
+          }
+        }
+        throw new Error('Authentication required');
+      }
 
       if (response.status === 429) {
         const rateError = (await response.json().catch(() => null)) as {
@@ -246,7 +326,7 @@ export default function App() {
             suggestions,
             userQuestion: text,
             apiNotice:
-              'Backend server was unreachable; showing local fallback response.',
+              'Backend server was unreachable or unauthorized; showing local fallback response.',
           };
 
       if (!localMatch) {
@@ -273,6 +353,7 @@ export default function App() {
   };
 
   const hasMessages = messages.length > 0;
+  const activeBanner = errorMessage ?? authError;
 
   return (
     <div className="lumora-studio-canvas relative flex h-dvh flex-col overflow-hidden text-slate-900">
@@ -287,9 +368,15 @@ export default function App() {
           onStartChatting={handleFocusInput}
           onGoHome={handleGoHome}
           onOpenStats={() => navigateTo('stats')}
+          authConfigured={authConfigured}
+          isGuest={isGuest}
+          displayName={displayName}
+          authLoading={authLoading}
+          onSignIn={() => void signInGoogle()}
+          onSignOut={() => void signOutUser()}
         />
 
-        {errorMessage && (
+        {activeBanner && (
           <div
             role="alert"
             className="mx-auto mt-2 w-full max-w-4xl px-4"
@@ -297,11 +384,14 @@ export default function App() {
             <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-600/25 bg-amber-50/90 px-3.5 py-2 text-xs text-amber-950 backdrop-blur-md">
               <div className="flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
-                <span>{errorMessage}</span>
+                <span>{activeBanner}</span>
               </div>
               <button
                 type="button"
-                onClick={() => setErrorMessage(null)}
+                onClick={() => {
+                  setErrorMessage(null);
+                  clearAuthError();
+                }}
                 aria-label="Dismiss error message"
                 className="rounded p-1 hover:bg-amber-900/10"
               >
@@ -313,7 +403,14 @@ export default function App() {
 
         <main className="lumora-scroll flex-1 overflow-y-auto">
           {activeView === 'stats' ? (
-            <StatsView onBackToChat={() => navigateTo('chat')} />
+            <StatsView
+              onBackToChat={() => navigateTo('chat')}
+              isAdmin={isAdmin}
+              adminChecked={adminChecked}
+              authLoading={authLoading}
+              isGuest={isGuest}
+              onSignIn={() => void signInGoogle()}
+            />
           ) : !hasMessages ? (
             <WelcomeScreen onSelectQuestion={(question) => handleSendMessage(question)} />
           ) : (
@@ -349,4 +446,3 @@ export default function App() {
     </div>
   );
 }
-

@@ -39,6 +39,7 @@ export interface ChatMessage {
 
 export interface ChatApiRequest {
   message: string;
+  sessionId?: string;
   history: Array<{
     role: MessageRole;
     content: string;
